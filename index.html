@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reacción · Stroop · SART + Firebase</title>
+    <style>
+      :root {
+        --bg: #0b1020;
+        --panel: #0f172a;
+        --panel-2: #0c1222;
+        --ink: #e6eaf2;
+        --muted: #9aa6bf;
+        --accent: #5b9af5;
+        --success: #22c55e;
+        --danger: #ef4444;
+        --warning: #f59e0b;
+        --border: #253048;
+        --glow: 0 10px 30px rgba(43, 109, 255, 0.18),
+          inset 0 0 0 1px rgba(91, 154, 245, 0.25);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: radial-gradient(
+            1200px 600px at 10% -10%,
+            rgba(91, 154, 245, 0.08),
+            transparent
+          ),
+          radial-gradient(
+            1200px 600px at 110% 10%,
+            rgba(34, 197, 94, 0.08),
+            transparent
+          ),
+          var(--bg);
+        color: var(--ink);
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI,
+          Roboto, Helvetica, Arial;
+      }
+      .wrap {
+        max-width: 1100px;
+        margin: 28px auto;
+        padding: 16px;
+      }
+
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 14px;
+      }
+      h1 {
+        margin: 0;
+        font-size: clamp(22px, 2.6vw, 32px);
+      }
+      .sub {
+        margin: 6px 0 0;
+        color: var(--muted);
+      }
+
+      .grid {
+        display: grid;
+        gap: 18px;
+        grid-template-columns: 1fr;
+      }
+      @media (min-width: 1000px) {
+        .grid {
+          grid-template-columns: 380px 1fr;
+        }
+      }
+
+      .card {
+        background: linear-gradient(180deg, var(--panel), var(--panel-2));
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        box-shadow: var(--glow);
+      }
+      .section {
+        padding: 18px;
+      }
+
+      label {
+        display: block;
+        margin: 0.4rem 0 0.25rem;
+        color: #cbd5e1;
+      }
+      input[type="number"] {
+        width: 100%;
+        padding: 12px;
+        border: 1px solid var(--border);
+        background: #0a0f1e;
+        color: var(--ink);
+        border-radius: 12px;
+      }
+      .radios {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .radio {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        padding: 0.45rem 0.7rem;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        background: #0a0f1e;
+        cursor: pointer;
+      }
+
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        border: 1px solid var(--border);
+        background: #0a0f1e;
+        color: #cbd5e1;
+        padding: 0.5rem 0.7rem;
+        border-radius: 999px;
+      }
+      .row {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .btn {
+        appearance: none;
+        border: none;
+        border-radius: 12px;
+        padding: 12px 16px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: transform 0.05s ease, opacity 0.2s ease;
+      }
+      .btn:active {
+        transform: translateY(1px);
+      }
+      .btn.secondary {
+        background: #0a1020;
+        color: #e5e7eb;
+        border: 1px solid var(--border);
+      }
+      .btn.success {
+        background: var(--success);
+        color: white;
+      }
+
+      /* Tabs */
+      .tabs {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 10px;
+        flex-wrap: wrap;
+      }
+      .tab {
+        padding: 0.45rem 0.75rem;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: #0a0f1e;
+        cursor: pointer;
+      }
+      .tab.active {
+        outline: 2px solid #3b82f6;
+      }
+
+      /* Panel de juego genérico */
+      .stage {
+        display: grid;
+        place-items: center;
+        min-height: 340px;
+        border: 1px dashed var(--border);
+        border-radius: 18px;
+        background: #0a0f1e;
+        user-select: none;
+        position: relative;
+        overflow: hidden;
+      }
+      .stage .hint {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      .stage.ready {
+        background: #0a0f1e;
+      }
+      .stage.wait {
+        background: #172135;
+      }
+      .stage.go {
+        background: #062813;
+      }
+      .stage.tooSoon {
+        background: #331212;
+      }
+      .big {
+        font-size: 48px;
+        font-variant-numeric: tabular-nums;
+        text-align: center;
+      }
+      .state {
+        color: var(--muted);
+        margin-top: 6px;
+        text-align: center;
+      }
+      .divider {
+        height: 1px;
+        background: linear-gradient(90deg, transparent, #223154, transparent);
+        margin: 8px 0;
+      }
+
+      /* Stroop word */
+      .stroop-word {
+        font-size: 64px;
+        font-weight: 800;
+        letter-spacing: 0.5px;
+      }
+      .stroop-keys {
+        display: flex;
+        gap: 10px;
+        justify-content: center;
+        margin-top: 12px;
+      }
+      .stroop-btn {
+        padding: 0.5rem 0.8rem;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: #0a0f1e;
+        color: #e5e7eb;
+        cursor: pointer;
+      }
+
+      /* SART */
+      .sart-digit {
+        font-size: 92px;
+        font-weight: 700;
+      }
+
+      .toast {
+        position: fixed;
+        bottom: 18px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: #0a1020;
+        border: 1px solid var(--border);
+        padding: 0.65rem 0.9rem;
+        border-radius: 12px;
+        color: #d1d5db;
+        box-shadow: var(--glow);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.25s ease;
+      }
+      .toast.show {
+        opacity: 1;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div>
+          <h1>Pruebas: Reacción · Stroop · SART</h1>
+          <p class="sub">
+            Clic/tocar el panel (o <kbd>Espacio</kbd>) para jugar. Guarda el
+            <b>puntos</b> en Firebase.
+          </p>
+        </div>
+      </header>
+
+      <div class="grid">
+        <!-- Columna izquierda: datos y acciones -->
+        <div class="card section">
+          <h3 style="margin-top: 0">Datos del participante</h3>
+          <label>Edad</label>
+          <input
+            id="edad"
+            type="number"
+            inputmode="numeric"
+            placeholder="Ej. 22"
+            min="5"
+            max="120"
+          />
+
+          <label style="margin-top: 10px">Sexo</label>
+          <div class="radios" role="radiogroup" aria-label="sexo">
+            <label class="radio"
+              ><input type="radio" name="sexo" value="hombre" /> Hombre</label
+            >
+            <label class="radio"
+              ><input type="radio" name="sexo" value="mujer" /> Mujer</label
+            >
+            <label class="radio"
+              ><input type="radio" name="sexo" value="otro" /> Otro / Prefiero
+              no decir</label
+            >
+          </div>
+
+          <div class="divider"></div>
+          <div class="row">
+            <span class="pill"
+              >Prueba: <strong id="currentTest">Reacción</strong></span
+            >
+            <span class="pill"
+              >Intentos: <strong id="tries">0</strong> /
+              <span id="triesMax">5</span></span
+            >
+            <span class="pill">Puntos: <strong id="score">—</strong></span>
+          </div>
+
+          <div style="margin-top: 12px" class="row">
+            <button class="btn secondary" id="btnReset" disabled>
+              Reiniciar
+            </button>
+            <button class="btn success" id="btnSave" disabled>
+              Guardar en Firebase
+            </button>
+            <span id="saveMsg" class="sub"></span>
+          </div>
+        </div>
+
+        <!-- Columna derecha: tabs + juego -->
+        <div class="card section">
+          <div class="tabs">
+            <button
+              class="tab active"
+              data-test="reaccion"
+              style="color: white"
+            >
+              Reacción
+            </button>
+            <button class="tab" data-test="stroop" style="color: white">
+              Stroop
+            </button>
+            <button class="tab" data-test="sart" style="color: white">
+              SART
+            </button>
+          </div>
+
+          <!-- Reacción -->
+          <div
+            id="stage-reaccion"
+            class="stage ready"
+            aria-live="polite"
+            tabindex="0"
+          >
+            <div class="hint">
+              Empieza con clic o <kbd>Espacio</kbd>. 5 intentos.
+            </div>
+            <div>
+              <div id="big-reaccion" class="big">Haz clic para empezar</div>
+              <div id="state-reaccion" class="state">
+                Cuando se ponga <b>VERDE</b>, reacciona.
+              </div>
+            </div>
+          </div>
+
+          <!-- Stroop -->
+          <div
+            id="stage-stroop"
+            class="stage ready"
+            aria-live="polite"
+            tabindex="0"
+            style="display: none"
+          >
+            <div class="hint">
+              Responde el <b>color de la tinta</b> (no la palabra). 20 ensayos.
+            </div>
+            <div>
+              <div id="stroopWord" class="stroop-word">—</div>
+              <div class="stroop-keys" id="stroopKeys"></div>
+              <div id="state-stroop" class="state">Haz clic para empezar</div>
+            </div>
+          </div>
+
+          <!-- SART -->
+          <div
+            id="stage-sart"
+            class="stage ready"
+            aria-live="polite"
+            tabindex="0"
+            style="display: none"
+          >
+            <div class="hint">
+              Pulsa <b>Espacio</b> en 1–9 **excepto** en el objetivo (<b>3</b>).
+              40 ensayos, ritmo rápido.
+            </div>
+            <div>
+              <div id="sartDigit" class="sart-digit">Haz clic para empezar</div>
+              <div id="state-sart" class="state">
+                No pulses cuando aparezca <b>3</b>.
+              </div>
+            </div>
+          </div>
+
+          <p class="sub" style="margin-top: 10px">
+            Guardado: { edad, sexo, puntos } por prueba.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast">Listo para guardar</div>
+
+    <!-- Firebase + lógica -->
+    <script type="module">
+      const firebaseConfig = {
+        apiKey: "AIzaSyCpWI09WOkcVGr6B0AOnMfL1FxOx1P9I-A",
+        authDomain: "dani-27ac4.firebaseapp.com",
+        projectId: "dani-27ac4",
+        storageBucket: "dani-27ac4.firebasestorage.app",
+        messagingSenderId: "746299982885",
+        appId: "1:746299982885:web:6ca72289ad3948f9a9ebcc",
+      };
+
+      import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+      import {
+        getFirestore,
+        collection,
+        addDoc,
+      } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+
+      const app = initializeApp(firebaseConfig);
+      const db = getFirestore(app);
+
+      // --- UI shared ---
+      const tabs = document.querySelectorAll(".tab");
+      const stages = {
+        reaccion: document.getElementById("stage-reaccion"),
+        stroop: document.getElementById("stage-stroop"),
+        sart: document.getElementById("stage-sart"),
+      };
+      const currentTestEl = document.getElementById("currentTest");
+      const triesEl = document.getElementById("tries");
+      const triesMaxEl = document.getElementById("triesMax");
+      const scoreEl = document.getElementById("score");
+      const btnReset = document.getElementById("btnReset");
+      const btnSave = document.getElementById("btnSave");
+      const saveMsg = document.getElementById("saveMsg");
+      const toast = document.getElementById("toast");
+
+      let active = "reaccion";
+
+      function setActive(tab) {
+        active = tab;
+        tabs.forEach((t) =>
+          t.classList.toggle("active", t.dataset.test === tab)
+        );
+        for (const k in stages)
+          stages[k].style.display = k === tab ? "grid" : "none";
+        currentTestEl.textContent = tab.charAt(0).toUpperCase() + tab.slice(1);
+        btnSave.disabled = true;
+        saveMsg.textContent = "";
+        updateHUD();
+      }
+      tabs.forEach((t) =>
+        t.addEventListener("click", () => setActive(t.dataset.test))
+      );
+
+      function toastShow() {
+        toast.classList.add("show");
+        setTimeout(() => toast.classList.remove("show"), 1600);
+      }
+
+      function getSexo() {
+        const r = document.querySelector('input[name="sexo"]:checked');
+        return r ? r.value : "";
+      }
+      function getEdad() {
+        return Number(document.getElementById("edad").value || 0);
+      }
+      function hasParticipant() {
+        const edad = getEdad();
+        const sexo = getSexo();
+        return !!sexo && edad >= 5 && edad <= 120;
+      }
+      function requireParticipant() {
+        if (hasParticipant()) return true;
+        saveMsg.textContent = "⚠️ Rellena edad (5–120) y sexo para empezar";
+        return false;
+      }
+
+      function updateHUD() {
+        if (active === "reaccion") {
+          triesEl.textContent = rx.times.length;
+          triesMaxEl.textContent = 5;
+          scoreEl.textContent = rx.times.length
+            ? Math.round(rx.avg(rx.times)) + " ms"
+            : "—";
+        }
+        if (active === "stroop") {
+          triesEl.textContent = st.trialIndex;
+          triesMaxEl.textContent = st.totalTrials;
+          scoreEl.textContent =
+            (st.finished ? Math.round(st.accuracy() * 100) : "—") +
+            (st.finished ? " %" : "");
+        }
+        if (active === "sart") {
+          triesEl.textContent = sa.trialIndex;
+          triesMaxEl.textContent = sa.totalTrials;
+          scoreEl.textContent =
+            (sa.finished ? Math.round(sa.accuracy() * 100) : "—") +
+            (sa.finished ? " %" : "");
+        }
+      }
+
+      // === Guardado manual (sigue funcionando) ===
+      async function saveCurrent() {
+        const edad = getEdad();
+        const sexo = getSexo();
+        saveMsg.textContent = "";
+
+        if (!edad || edad < 5 || edad > 120) {
+          saveMsg.textContent = "⛔ Edad inválida";
+          return;
+        }
+        if (!sexo) {
+          saveMsg.textContent = "⛔ Selecciona sexo";
+          return;
+        }
+
+        try {
+          if (active === "reaccion") {
+            if (rx.times.length < 5) {
+              saveMsg.textContent = "⛔ Completa los 5 intentos";
+              return;
+            }
+            const puntos = Math.round(rx.avg(rx.times));
+            const ref = await addDoc(collection(db, "resultados_reaccion"), {
+              edad,
+              sexo,
+              puntos,
+            });
+            saveMsg.textContent = `✔ Guardado Reacción (id: ${ref.id})`;
+          }
+
+          if (active === "stroop") {
+            if (!st.finished) {
+              saveMsg.textContent = "⛔ Termina Stroop";
+              return;
+            }
+            const puntos = Math.round(st.accuracy() * 100);
+            const tiempo_s = Number((st.lastDurationMs / 1000).toFixed(3));
+            const ref = await addDoc(collection(db, "resultados_stroop"), {
+              edad,
+              sexo,
+              puntos,
+              tiempo_s,
+            });
+            saveMsg.textContent = `✔ Guardado Stroop (id: ${ref.id})`;
+          }
+
+          if (active === "sart") {
+            if (!sa.finished) {
+              saveMsg.textContent = "⛔ Termina SART";
+              return;
+            }
+            const puntos = Math.round(sa.accuracy() * 100);
+            const ref = await addDoc(collection(db, "resultados_sart"), {
+              edad,
+              sexo,
+              puntos,
+            });
+            saveMsg.textContent = `✔ Guardado SART (id: ${ref.id})`;
+          }
+
+          saveMsg.classList.remove("error");
+          saveMsg.classList.add("good");
+          btnSave.disabled = true;
+        } catch (err) {
+          console.error(err);
+          saveMsg.textContent = `Error al guardar: ${err.code || ""} ${
+            err.message || ""
+          }`.trim();
+          saveMsg.classList.add("error");
+        }
+      }
+      btnSave.addEventListener("click", saveCurrent);
+
+      // === NUEVO: Guardado automático por prueba ===
+      async function autoSave(test) {
+        const edad = getEdad();
+        const sexo = getSexo();
+        if (!edad || edad < 5 || edad > 120 || !sexo) return; // no debería pasar porque se valida al empezar
+
+        try {
+          let ref;
+          if (test === "reaccion") {
+            const puntos = Math.round(rx.avg(rx.times));
+            ref = await addDoc(collection(db, "resultados_reaccion"), {
+              edad,
+              sexo,
+              puntos,
+            });
+            saveMsg.textContent = `✅ Guardado automático Reacción (id: ${ref.id})`;
+          } else if (test === "stroop") {
+            const puntos = Math.round(st.accuracy() * 100);
+            const tiempo_s = Number((st.lastDurationMs / 1000).toFixed(3));
+            ref = await addDoc(collection(db, "resultados_stroop"), {
+              edad,
+              sexo,
+              puntos,
+              tiempo_s,
+            });
+            saveMsg.textContent = `✅ Guardado automático Stroop (id: ${ref.id})`;
+          } else if (test === "sart") {
+            const puntos = Math.round(sa.accuracy() * 100);
+            ref = await addDoc(collection(db, "resultados_sart"), {
+              edad,
+              sexo,
+              puntos,
+            });
+            saveMsg.textContent = `✅ Guardado automático SART (id: ${ref.id})`;
+          }
+          btnSave.disabled = true;
+          saveMsg.classList.remove("error");
+          saveMsg.classList.add("good");
+          toastShow();
+        } catch (err) {
+          console.error(err);
+          saveMsg.textContent = `⚠️ Error en guardado automático: ${
+            err.code || ""
+          } ${err.message || ""}`.trim();
+          saveMsg.classList.add("error");
+          btnSave.disabled = false; // permite guardado manual si falló el auto
+        }
+      }
+
+      // ===== Reacción =====
+      const rx = (() => {
+        const stage = stages.reaccion;
+        const big = document.getElementById("big-reaccion");
+        const state = document.getElementById("state-reaccion");
+
+        let waiting = false,
+          canClick = false,
+          startAt = 0,
+          timeout = null;
+        const times = [];
+        const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+
+        function setState(name, txt) {
+          stage.classList.remove("ready", "wait", "go", "tooSoon");
+          stage.classList.add(name);
+          state.innerHTML = txt;
+        }
+
+        function scheduleGo() {
+          setState("wait", "Espera…");
+          big.textContent = "…";
+          waiting = true;
+          canClick = false;
+          timeout = setTimeout(() => {
+            canClick = true;
+            waiting = false;
+            setState("go", "¡Clic ahora!");
+            startAt = performance.now();
+          }, 900 + Math.random() * 1800);
+        }
+
+        function handle() {
+          if (!waiting && !canClick && times.length === 0) {
+            if (!requireParticipant()) return;
+          }
+
+          if (!waiting && !canClick && times.length < 5) {
+            btnReset.disabled = false;
+            scheduleGo();
+            return;
+          }
+          if (waiting && !canClick) {
+            setState("tooSoon", "Muy pronto.");
+            big.textContent = "✖";
+            return;
+          }
+          if (canClick) {
+            const t = performance.now() - startAt;
+            canClick = false;
+            times.push(t);
+            setState("ready", "Buen clic. Haz clic para el siguiente.");
+            big.textContent = Math.round(t) + " ms";
+            updateHUD();
+            if (times.length >= 5) {
+              big.textContent = "Promedio: " + Math.round(avg(times)) + " ms";
+              btnSave.disabled = false;
+              toastShow();
+              // === Auto-guardar Reacción al terminar 5 intentos ===
+              autoSave("reaccion");
+            }
+          }
+        }
+
+        function reset() {
+          clearTimeout(timeout);
+          waiting = false;
+          canClick = false;
+          times.length = 0;
+          startAt = 0;
+          setState("ready", "Cuando se ponga <b>VERDE</b>, reacciona.");
+          big.textContent = "Haz clic para empezar";
+          updateHUD();
+          btnReset.disabled = true;
+          btnSave.disabled = true;
+          saveMsg.textContent = "";
+        }
+
+        stage.addEventListener("click", handle);
+        stage.addEventListener("keydown", (e) => {
+          if (e.code === "Space") {
+            e.preventDefault();
+            handle();
+          }
+        });
+
+        return { times, avg, reset };
+      })();
+
+      // ===== Stroop =====
+      const st = (() => {
+        const colors = [
+          { name: "ROJO", css: "#ef4444" },
+          { name: "VERDE", css: "#22c55e" },
+          { name: "AZUL", css: "#3b82f6" },
+          { name: "AMARILLO", css: "#f59e0b" },
+        ];
+        const stage = stages.stroop;
+        const wordEl = document.getElementById("stroopWord");
+        const keys = document.getElementById("stroopKeys");
+        const state = document.getElementById("state-stroop");
+
+        const totalTrials = 20;
+        let trialIndex = 0;
+        let running = false;
+        let correct = 0;
+        let finished = false;
+        let currentInk = 0;
+
+        keys.innerHTML = colors
+          .map(
+            (c, i) =>
+              `<button class="stroop-btn" data-i="${i}">${c.name}</button>`
+          )
+          .join("");
+
+        keys.addEventListener("click", (e) => {
+          const b = e.target.closest("button");
+          if (!b || !running) return;
+          const idx = Number(b.dataset.i);
+          respond(idx);
+        });
+
+        stage.addEventListener("keydown", (e) => {
+          const map = { KeyR: 0, KeyV: 1, KeyA: 2, KeyM: 3 };
+          if (map[e.code] !== undefined && running) respond(map[e.code]);
+        });
+
+        // Crono total
+        let t0 = 0;
+        let lastDurationMs = 0;
+
+        function next() {
+          if (trialIndex >= totalTrials) {
+            end();
+            return;
+          }
+          running = true;
+          state.textContent = `Ensayo ${trialIndex + 1} / ${totalTrials}`;
+          currentInk = Math.floor(Math.random() * colors.length);
+          let word = Math.floor(Math.random() * colors.length);
+          if (Math.random() < 0.5) word = currentInk;
+          wordEl.textContent = colors[word].name;
+          wordEl.style.color = colors[currentInk].css;
+        }
+
+        function respond(choice) {
+          const ok = choice === currentInk;
+          if (ok) correct++;
+          trialIndex++;
+          next();
+          updateHUD();
+        }
+
+        function start() {
+          if (!requireParticipant()) return;
+          if (running || finished) return;
+          trialIndex = 0;
+          correct = 0;
+          finished = false;
+          wordEl.textContent = "…";
+          wordEl.style.color = "#e5e7eb";
+          t0 = performance.now();
+          next();
+          btnReset.disabled = false;
+        }
+
+        function end() {
+          running = false;
+          finished = true;
+          lastDurationMs = performance.now() - t0;
+          wordEl.textContent = Math.round(accuracy() * 100) + " %";
+          state.textContent = `Precisión • Tiempo: ${(
+            lastDurationMs / 1000
+          ).toFixed(1)} s`;
+          btnSave.disabled = false;
+          toastShow();
+          // === Auto-guardar Stroop al terminar ===
+          autoSave("stroop");
+        }
+
+        function reset() {
+          running = false;
+          finished = false;
+          trialIndex = 0;
+          correct = 0;
+          wordEl.textContent = "Haz clic para empezar";
+          wordEl.style.color = "";
+          state.innerHTML =
+            "Responde el <b>color de la tinta</b> (no la palabra).";
+          updateHUD();
+          btnReset.disabled = true;
+          btnSave.disabled = true;
+          saveMsg.textContent = "";
+          t0 = 0;
+          lastDurationMs = 0;
+        }
+
+        function accuracy() {
+          return totalTrials ? correct / totalTrials : 0;
+        }
+
+        stage.addEventListener("click", start);
+        stage.addEventListener("keydown", (e) => {
+          if (e.code === "Space") {
+            e.preventDefault();
+            start();
+          }
+        });
+
+        return {
+          totalTrials,
+          trialIndex: 0,
+          get trialIndex() {
+            return trialIndex;
+          },
+          accuracy,
+          reset,
+          get finished() {
+            return finished;
+          },
+          get lastDurationMs() {
+            return lastDurationMs;
+          },
+        };
+      })();
+
+      // ===== SART =====
+      const sa = (() => {
+        const stage = stages.sart;
+        const digitEl = document.getElementById("sartDigit");
+        const state = document.getElementById("state-sart");
+
+        const totalTrials = 40;
+        let trialIndex = 0;
+        let running = false;
+        let finished = false;
+        const target = 3;
+        let timer = null;
+        let windowOpen = false;
+
+        let hits = 0,
+          omissions = 0,
+          commissions = 0;
+
+        // No repetir consecutivos y más probabilidad de 3
+        let prevDigit = null;
+        const targetProb = 0.3;
+
+        function pickDigit() {
+          let d;
+          if (Math.random() < targetProb && prevDigit !== target) {
+            d = target;
+          } else {
+            do {
+              d = 1 + Math.floor(Math.random() * 9);
+            } while (d === target || d === prevDigit);
+          }
+          return d;
+        }
+
+        function sequence() {
+          if (trialIndex >= totalTrials) {
+            end();
+            return;
+          }
+
+          windowOpen = false;
+          const d = pickDigit();
+          digitEl.textContent = d;
+          trialIndex++;
+          state.textContent = `Ensayo ${trialIndex} / ${totalTrials}`;
+          windowOpen = true;
+
+          const windowMs = 650;
+          const isi = 250;
+
+          function registerResponse() {
+            if (!windowOpen) return;
+            if (d === target) commissions++;
+            else hits++;
+            windowOpen = false;
+          }
+
+          // Teclado
+          stage.onkeydown = (e) => {
+            if (e.code === "Space") {
+              e.preventDefault();
+              registerResponse();
+            }
+          };
+          // Click/tap móvil
+          stage.onclick = () => {
+            if (running && !finished) registerResponse();
+          };
+
+          timer = setTimeout(() => {
+            if (windowOpen && d !== target) omissions++;
+            windowOpen = false;
+            prevDigit = d; // evitar repetición
+            setTimeout(sequence, isi);
+          }, windowMs);
+        }
+
+        function start() {
+          if (!requireParticipant()) return;
+          if (running || finished) return;
+          running = true;
+          finished = false;
+          trialIndex = 0;
+          hits = omissions = commissions = 0;
+          prevDigit = null;
+          btnReset.disabled = false;
+          digitEl.textContent = "…";
+          state.textContent = "¡Atento!";
+          sequence();
+        }
+
+        function end() {
+          running = false;
+          finished = true;
+          digitEl.textContent = Math.round(accuracy() * 100) + " %";
+          state.textContent = "Precisión";
+          btnSave.disabled = false;
+          toastShow();
+          stage.onkeydown = null;
+          stage.onclick = null;
+          // === Auto-guardar SART al terminar ===
+          autoSave("sart");
+        }
+
+        function reset() {
+          running = false;
+          finished = false;
+          trialIndex = 0;
+          hits = omissions = commissions = 0;
+          prevDigit = null;
+          clearTimeout(timer);
+          digitEl.textContent = "Haz clic para empezar";
+          state.innerHTML = "No pulses cuando aparezca <b>3</b>.";
+          updateHUD();
+          btnReset.disabled = true;
+          btnSave.disabled = true;
+          saveMsg.textContent = "";
+          stage.onkeydown = null;
+          stage.onclick = null;
+        }
+
+        function accuracy() {
+          const totalErrors = omissions + commissions;
+          const acc = 1 - totalErrors / totalTrials;
+          return Math.max(0, Math.min(1, acc));
+        }
+
+        // Click para iniciar cuando está parado
+        stage.addEventListener("click", (e) => {
+          if (!running || finished) {
+            e.preventDefault();
+            start();
+          }
+        });
+        stage.addEventListener("keydown", (e) => {
+          if (e.code === "Space" && (!running || finished)) {
+            e.preventDefault();
+            start();
+          }
+        });
+
+        return {
+          totalTrials,
+          get trialIndex() {
+            return trialIndex;
+          },
+          accuracy,
+          reset,
+          get finished() {
+            return finished;
+          },
+        };
+      })();
+
+      // Reset por prueba y save
+      btnReset.addEventListener("click", () => {
+        if (active === "reaccion") rx.reset();
+        if (active === "stroop") st.reset();
+        if (active === "sart") sa.reset();
+        updateHUD();
+      });
+
+      // Inicial
+      function init() {
+        rx.reset();
+        st.reset();
+        sa.reset();
+        updateHUD();
+      }
+      init();
+
+      // Limpia el aviso cuando el usuario rellena los datos
+      document.getElementById("edad").addEventListener("input", () => {
+        if (hasParticipant()) saveMsg.textContent = "";
+      });
+      document.querySelectorAll('input[name="sexo"]').forEach((r) =>
+        r.addEventListener("change", () => {
+          if (hasParticipant()) saveMsg.textContent = "";
+        })
+      );
+    </script>
+  </body>
+</html>
